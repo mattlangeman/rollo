@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rollo - Contact Management App Mockup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .app-title {
+      font-family: 'Source Serif 4', Georgia, serif;
+    }
+    @keyframes gentle-pulse {
+      0%, 100% { opacity: 0.7; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+    .urgency-ring {
+      animation: gentle-pulse 2s ease-in-out infinite;
+    }
+    .bubble {
+      transition: transform 0.2s ease-out;
+    }
+    .bubble:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+    .bubble:active {
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-200 flex items-center justify-center p-4">
+  
+  <!-- Phone frame -->
+  <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden" style="box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
+    
+    <!-- Status bar -->
+    <div class="h-11 bg-stone-900 flex items-center justify-between px-6">
+      <span class="text-white text-sm font-semibold">9:41</span>
+      <div class="flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 00-6 0zm-4-4l2 2a7.074 7.074 0 0110 0l2-2C15.14 9.14 8.87 9.14 5 13z"/>
+        </svg>
+        <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M2 22h20V2z"/>
+        </svg>
+        <div class="w-7 h-3.5 bg-white/30 rounded-full relative ml-1">
+          <div class="absolute inset-0.5 left-0.5 right-1.5 bg-green-400 rounded-full"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Header -->
+    <div class="px-5 py-3 flex items-center justify-between bg-white">
+      <h1 class="app-title text-2xl font-bold text-stone-800">Rollo</h1>
+      <button class="w-9 h-9 rounded-full bg-stone-100 flex items-center justify-center text-stone-500 hover:bg-stone-200 hover:text-stone-700 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Bubble cluster hero section -->
+    <div class="relative w-full h-72 overflow-hidden">
+      <!-- Gradient background -->
+      <div class="absolute inset-0 bg-gradient-to-b from-amber-50 via-orange-50/80 to-white"></div>
+      
+      <!-- Decorative blur circles -->
+      <div class="absolute top-6 left-6 w-32 h-32 bg-amber-200/40 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-12 right-8 w-28 h-28 bg-rose-200/30 rounded-full blur-2xl"></div>
+      <div class="absolute top-20 right-4 w-20 h-20 bg-orange-200/30 rounded-full blur-2xl"></div>
+      
+      <!-- Section label -->
+      <div class="absolute top-3 left-4 z-10">
+        <span class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Reach out</span>
+      </div>
+      
+      <!-- Bubble 1: Sarah - Most overdue, largest, center -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 60;">
+        <div class="urgency-ring absolute rounded-full bg-gradient-to-br from-amber-400 to-orange-400" style="width: 82px; height: 82px; top: -4px; left: -4px;"></div>
+        <div class="relative w-[74px] h-[74px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop&crop=face" alt="Sarah Chen" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Sarah · 12 days</span>
+        </div>
+      </button>
+      
+      <!-- Bubble 2: Marcus - Left side -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 22%; top: 35%; transform: translate(-50%, -50%); z-index: 55;">
+        <div class="urgency-ring absolute rounded-full bg-gradient-to-br from-amber-400 to-orange-400" style="width: 70px; height: 70px; top: -4px; left: -4px;"></div>
+        <div class="relative w-[62px] h-[62px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face" alt="Marcus Webb" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Marcus · 8 days</span>
+        </div>
+      </button>
+      
+      <!-- Bubble 3: Elena - Right side -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 78%; top: 38%; transform: translate(-50%, -50%); z-index: 50;">
+        <div class="relative w-[56px] h-[56px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face" alt="Elena Rodriguez" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Elena · 5 days</span>
+        </div>
+      </button>
+      
+      <!-- Bubble 4: James - Bottom left -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 32%; top: 72%; transform: translate(-50%, -50%); z-index: 45;">
+        <div class="relative w-[52px] h-[52px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face" alt="James Liu" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">James · 3 days</span>
+        </div>
+      </button>
+      
+      <!-- Bubble 5: Priya - Bottom right, overdue -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 70%; top: 70%; transform: translate(-50%, -50%); z-index: 52;">
+        <div class="urgency-ring absolute rounded-full bg-gradient-to-br from-amber-400 to-orange-400" style="width: 62px; height: 62px; top: -4px; left: -4px;"></div>
+        <div class="relative w-[54px] h-[54px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face" alt="Priya Sharma" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Priya · 15 days</span>
+        </div>
+      </button>
+      
+      <!-- Bubble 6: Tom - Top, smaller -->
+      <button class="bubble absolute cursor-pointer focus:outline-none group" style="left: 52%; top: 15%; transform: translate(-50%, -50%); z-index: 40;">
+        <div class="relative w-[46px] h-[46px] rounded-full overflow-hidden border-[3px] border-white shadow-lg">
+          <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face" alt="Tom Bradley" class="w-full h-full object-cover">
+        </div>
+        <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <span class="text-xs font-medium text-stone-600 bg-white/95 px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Tom · 2 days</span>
+        </div>
+      </button>
+      
+      <!-- Refresh button -->
+      <button class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm shadow-md flex items-center justify-center text-stone-400 hover:text-stone-600 hover:bg-white transition-all z-50">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Section divider -->
+    <div class="px-5 py-2.5 bg-white border-b border-stone-100">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Active contacts</span>
+        <button class="text-xs font-semibold text-amber-600 hover:text-amber-700">View all</button>
+      </div>
+    </div>
+    
+    <!-- Contact list -->
+    <div class="bg-white overflow-y-auto" style="height: 240px;">
+      
+      <!-- Contact 1 -->
+      <div class="flex items-center gap-3 px-5 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors cursor-pointer border-b border-stone-50">
+        <div class="relative flex-shrink-0">
+          <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face" alt="Anna Kowalski" class="w-12 h-12 rounded-full object-cover">
+          <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white bg-emerald-400"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-stone-800 truncate">Anna Kowalski</h3>
+          <p class="text-sm text-stone-500">3 days ago · weekly</p>
+        </div>
+        <svg class="w-5 h-5 text-stone-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+      
+      <!-- Contact 2 -->
+      <div class="flex items-center gap-3 px-5 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors cursor-pointer border-b border-stone-50">
+        <div class="relative flex-shrink-0">
+          <img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=100&h=100&fit=crop&crop=face" alt="David Park" class="w-12 h-12 rounded-full object-cover">
+          <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white bg-amber-400"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-stone-800 truncate">David Park</h3>
+          <p class="text-sm text-stone-500">12 days ago · monthly</p>
+        </div>
+        <svg class="w-5 h-5 text-stone-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+      
+      <!-- Contact 3 -->
+      <div class="flex items-center gap-3 px-5 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors cursor-pointer border-b border-stone-50">
+        <div class="relative flex-shrink-0">
+          <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=100&h=100&fit=crop&crop=face" alt="Michelle Torres" class="w-12 h-12 rounded-full object-cover">
+          <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white bg-emerald-400"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-stone-800 truncate">Michelle Torres</h3>
+          <p class="text-sm text-stone-500">5 days ago · weekly</p>
+        </div>
+        <svg class="w-5 h-5 text-stone-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+      
+      <!-- Contact 4 -->
+      <div class="flex items-center gap-3 px-5 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors cursor-pointer border-b border-stone-50">
+        <div class="relative flex-shrink-0">
+          <img src="https://images.unsplash.com/photo-1552058544-f2b08422138a?w=100&h=100&fit=crop&crop=face" alt="Ryan O'Connor" class="w-12 h-12 rounded-full object-cover">
+          <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white bg-amber-400"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-stone-800 truncate">Ryan O'Connor</h3>
+          <p class="text-sm text-stone-500">28 days ago · monthly</p>
+        </div>
+        <svg class="w-5 h-5 text-stone-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+      
+      <!-- Contact 5 -->
+      <div class="flex items-center gap-3 px-5 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors cursor-pointer">
+        <div class="relative flex-shrink-0">
+          <img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=100&h=100&fit=crop&crop=face" alt="Lisa Huang" class="w-12 h-12 rounded-full object-cover">
+          <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white bg-emerald-400"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-stone-800 truncate">Lisa Huang</h3>
+          <p class="text-sm text-stone-500">2 months ago · quarterly</p>
+        </div>
+        <svg class="w-5 h-5 text-stone-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </div>
+      
+    </div>
+    
+    <!-- Tab bar -->
+    <div class="flex items-center justify-around py-2.5 bg-white border-t border-stone-200">
+      <button class="p-2.5 rounded-xl text-amber-600 bg-amber-50">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+      </button>
+      <button class="p-2.5 rounded-xl text-stone-400 hover:text-stone-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+        </svg>
+      </button>
+      <button class="p-2.5 rounded-xl text-stone-400 hover:text-stone-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+      </button>
+      <button class="p-2.5 rounded-xl text-stone-400 hover:text-stone-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+    
+  </div>
+  
+</body>
+</html>
