@@ -4,12 +4,33 @@ import { CADENCE_DAYS } from '$lib/types/contact';
 export type UrgencyLevel = 'on-track' | 'due-soon' | 'overdue';
 
 /**
- * Calculate days until due (negative = overdue)
+ * Get the effective due date, accounting for snooze.
+ * If snoozed until a future date, use the later of nextDue and snoozedUntil.
+ * This allows "Remind me in..." to push back urgency without changing the real cadence.
+ */
+export function getEffectiveDueDate(contact: Contact): Date | null {
+	if (!contact.nextDue) return null;
+
+	const now = new Date();
+	const snoozedUntil = contact.snoozedUntil;
+
+	// If not snoozed or snooze has expired, use nextDue
+	if (!snoozedUntil || snoozedUntil <= now) {
+		return contact.nextDue;
+	}
+
+	// If snoozed, use the later of nextDue and snoozedUntil
+	return snoozedUntil > contact.nextDue ? snoozedUntil : contact.nextDue;
+}
+
+/**
+ * Calculate days until effective due date (negative = overdue)
  */
 export function daysUntilDue(contact: Contact): number | null {
-	if (!contact.nextDue) return null;
+	const effectiveDue = getEffectiveDueDate(contact);
+	if (!effectiveDue) return null;
 	const now = new Date();
-	const diff = contact.nextDue.getTime() - now.getTime();
+	const diff = effectiveDue.getTime() - now.getTime();
 	return Math.ceil(diff / (24 * 60 * 60 * 1000));
 }
 

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { contactsStore } from '$lib/stores/contacts.svelte';
 	import { sampleContacts } from '$lib/data/sampleContacts';
 	import Header from '$lib/components/Header.svelte';
-	import BubbleCluster from '$lib/components/BubbleCluster.svelte';
+	import BubbleClusterPacked from '$lib/components/BubbleClusterPacked.svelte';
 	import ContactList from '$lib/components/ContactList.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import type { Contact } from '$lib/types/contact';
@@ -23,12 +24,11 @@
 	});
 
 	function refreshBubbles() {
-		bubbleContacts = contactsStore.getBubbleContacts(6);
+		bubbleContacts = contactsStore.getBubbleContacts(8);
 	}
 
 	function handleContactClick(contact: Contact) {
-		// TODO: Navigate to contact detail
-		console.log('Contact clicked:', contact.name);
+		goto(`/contacts/${contact.id}`);
 	}
 
 	function handleAddClick() {
@@ -45,7 +45,7 @@
 		<Header onaddclick={handleAddClick} />
 
 		<main class="flex flex-1 flex-col overflow-hidden">
-			<BubbleCluster
+			<BubbleClusterPacked
 				contacts={bubbleContacts}
 				oncontactclick={handleContactClick}
 				onrefresh={refreshBubbles}

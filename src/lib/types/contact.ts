@@ -6,6 +6,47 @@ export type ContactMethod = 'call' | 'text' | 'email' | 'in-person' | 'video' | 
 
 export type PendingAction = 'follow-up' | 'thank-you' | 'reach-out';
 
+// Age storage options - supports exact date, year only, or age-as-of
+export interface AgeInfo {
+	birthDate?: string; // "2017-03-15" - full precision, enables birthday reminders
+	birthYear?: number; // 2017 - year only (may be off by one year)
+	ageAsOf?: {
+		// "around 8" as of when entered
+		age: number;
+		asOfDate: string; // ISO date when the age was recorded
+	};
+}
+
+// Custom field for user-defined data
+export interface CustomField {
+	label: string;
+	value: string;
+}
+
+// Available fields for relationships - each relationship can have any combination
+export interface RelationshipFields extends AgeInfo {
+	name: string;
+	notes?: string;
+	occupation?: string; // Job, school, activities
+	linkedContactId?: string; // If expanded to a full contact
+	customFields?: CustomField[]; // User-defined fields
+}
+
+// Kid - defaults to showing age, notes
+export interface Kid extends RelationshipFields {}
+
+// Partner - defaults to showing notes, occupation
+export interface Partner extends RelationshipFields {}
+
+// Relationship types for linking contacts together
+export type RelationshipType = 'child' | 'partner' | 'parent' | 'sibling' | 'friend' | 'colleague';
+
+export interface Relationship {
+	contactId: string; // Links to another Contact
+	type: RelationshipType;
+	notes?: string; // Relationship-specific notes, e.g., "Met through Sarah"
+}
+
 export interface ContactLog {
 	id: string;
 	date: Date;
@@ -31,9 +72,21 @@ export interface Contact {
 	// Skip tracking (resets on actual contact)
 	skipCount: number;
 
+	// Personal details (relationship context)
+	partner?: Partner; // structured partner data with flexible fields
+	kids?: Kid[]; // structured kid data with flexible age tracking
+	pets?: string[]; // e.g., ["Max the dog"]
+	work?: string; // e.g., "Product lead at Stripe"
+	location?: string; // e.g., "SF" or "Seattle, WA"
+	howWeMet?: string; // e.g., "College roommate"
+	preferredMethod?: ContactMethod;
+
 	// Metadata
 	tags?: string[];
-	notes?: string;
+	notes?: string; // Freeform persistent notes
+
+	// Linked relationships (for future use)
+	relationships?: Relationship[];
 
 	// Source tracking
 	source: 'device' | 'manual';

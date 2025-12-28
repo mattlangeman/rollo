@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Contact } from '$lib/types/contact';
+	import { getEffectiveDueDate } from '$lib/utils/urgency';
 	import ContactListItem from './ContactListItem.svelte';
 
 	interface Props {
@@ -9,11 +10,11 @@
 
 	let { contacts, oncontactclick }: Props = $props();
 
-	// Sort by next due date (most urgent first)
+	// Sort by effective due date (accounts for snooze)
 	const sortedContacts = $derived(
 		[...contacts].sort((a, b) => {
-			const aDue = a.nextDue?.getTime() ?? Infinity;
-			const bDue = b.nextDue?.getTime() ?? Infinity;
+			const aDue = getEffectiveDueDate(a)?.getTime() ?? Infinity;
+			const bDue = getEffectiveDueDate(b)?.getTime() ?? Infinity;
 			return aDue - bDue;
 		})
 	);

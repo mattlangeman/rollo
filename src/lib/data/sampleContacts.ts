@@ -21,7 +21,19 @@ export const sampleContacts: Contact[] = [
 		nextDue: daysAgo(12),
 		skipCount: 0,
 		source: 'device',
-		contactHistory: [{ id: 'h1', date: daysAgo(42), method: 'call' }]
+		partner: { name: 'Mike', occupation: 'Software Engineer' },
+		kids: [
+			{ name: 'Emma', birthYear: 2017, notes: 'Loves dinosaurs, wants to be a paleontologist' },
+			{ name: 'Liam', birthYear: 2020, notes: 'Just started preschool, shy around new people' }
+		],
+		work: 'Product lead at Stripe',
+		location: 'San Francisco',
+		howWeMet: 'College roommate',
+		preferredMethod: 'text',
+		notes: 'Thinking about leaving Stripe for a startup. Ask how that decision is going.',
+		contactHistory: [
+			{ id: 'h1', date: daysAgo(42), method: 'call', note: 'Talked about her potential job change' }
+		]
 	},
 	{
 		id: '2',
@@ -33,6 +45,11 @@ export const sampleContacts: Contact[] = [
 		nextDue: daysAgo(8),
 		skipCount: 1,
 		source: 'device',
+		work: 'Freelance photographer',
+		location: 'Brooklyn, NY',
+		howWeMet: 'Friend of Jake',
+		preferredMethod: 'call',
+		notes: 'Working on a documentary project about urban gardens.',
 		contactHistory: [{ id: 'h2', date: daysAgo(38), method: 'text' }]
 	},
 	{
@@ -45,7 +62,15 @@ export const sampleContacts: Contact[] = [
 		nextDue: daysFromNow(5),
 		skipCount: 0,
 		source: 'device',
-		contactHistory: [{ id: 'h3', date: daysAgo(25), method: 'in-person' }]
+		partner: { name: 'Carlos' },
+		pets: ['Luna (golden retriever)'],
+		work: 'ER nurse',
+		location: 'Austin, TX',
+		howWeMet: 'Yoga class',
+		preferredMethod: 'in-person',
+		contactHistory: [
+			{ id: 'h3', date: daysAgo(25), method: 'in-person', note: 'Coffee catch-up, talked about her wedding plans' }
+		]
 	},
 	{
 		id: '4',
@@ -57,6 +82,11 @@ export const sampleContacts: Contact[] = [
 		nextDue: daysFromNow(3),
 		skipCount: 0,
 		source: 'device',
+		work: 'Co-founder at TechStartup',
+		location: 'Seattle',
+		howWeMet: 'YC batch',
+		preferredMethod: 'text',
+		notes: 'Raising Series A, might need intros to investors.',
 		contactHistory: [{ id: 'h4', date: daysAgo(4), method: 'call' }]
 	},
 	{
@@ -69,6 +99,13 @@ export const sampleContacts: Contact[] = [
 		nextDue: daysAgo(15),
 		skipCount: 2,
 		source: 'device',
+		partner: { name: 'Raj', occupation: 'Doctor' },
+		kids: [{ name: 'Anika', birthYear: 2022, notes: 'Born in March, named after grandmother' }],
+		work: 'Data scientist at Google',
+		location: 'Mountain View',
+		howWeMet: 'Grad school',
+		preferredMethod: 'email',
+		notes: 'Just had a baby! Send congrats.',
 		contactHistory: [{ id: 'h5', date: daysAgo(45), method: 'email' }]
 	},
 	{
