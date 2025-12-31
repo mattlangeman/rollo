@@ -1,8 +1,7 @@
 import { browser } from '$app/environment';
 import type { Contact, ContactLog, ContactMethod, Cadence, ContactState } from '$lib/types/contact';
 import { CADENCE_DAYS } from '$lib/types/contact';
-
-const STORAGE_KEY = 'rollo_contacts';
+import { storage } from '$lib/persistence';
 
 function generateId(): string {
 	return crypto.randomUUID();
@@ -14,49 +13,20 @@ function computeNextDue(lastContacted: Date | undefined, cadence: Cadence): Date
 	return new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
-function reviveDates(contact: Contact): Contact {
-	return {
-		...contact,
-		lastContacted: contact.lastContacted ? new Date(contact.lastContacted) : undefined,
-		nextDue: contact.nextDue ? new Date(contact.nextDue) : undefined,
-		snoozedUntil: contact.snoozedUntil ? new Date(contact.snoozedUntil) : undefined,
-		contactHistory: contact.contactHistory.map((log) => ({
-			...log,
-			date: new Date(log.date)
-		}))
-	};
-}
-
-function loadFromStorage(): Contact[] {
-	if (!browser) return [];
-	const stored = localStorage.getItem(STORAGE_KEY);
-	if (!stored) return [];
-	try {
-		const parsed = JSON.parse(stored) as Contact[];
-		return parsed.map(reviveDates);
-	} catch {
-		return [];
-	}
-}
-
-function saveToStorage(contacts: Contact[]): void {
-	if (!browser) return;
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
-}
-
 class ContactsStore {
 	contacts = $state<Contact[]>([]);
 
 	#save() {
-		saveToStorage(this.contacts);
+		const data = storage.load();
+		storage.save({ ...data, contacts: this.contacts });
 	}
 
-	// Call this once in onMount to load from localStorage
+	// Call this once in onMount to load from storage
 	init(): void {
 		if (browser && this.contacts.length === 0) {
-			const stored = loadFromStorage();
-			if (stored.length > 0) {
-				this.contacts = stored;
+			const data = storage.load();
+			if (data.contacts.length > 0) {
+				this.contacts = data.contacts;
 			}
 		}
 	}
@@ -216,7 +186,7 @@ class ContactsStore {
 
 	clear(): void {
 		this.contacts = [];
-		this.#save();
+		storage.clear();
 	}
 }
 

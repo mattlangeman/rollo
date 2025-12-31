@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rollo</string>
+    <string name="title_activity_main">Rollo</string>
+    <string name="package_name">com.junctionstation.rollo</string>
+    <string name="custom_url_scheme">com.junctionstation.rollo</string>
+</resources>

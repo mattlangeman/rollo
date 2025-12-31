@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Contact } from '$lib/types/contact';
 	import { getUrgencyLevel, formatLastContacted } from '$lib/utils/urgency';
+	import { tagsStore } from '$lib/stores/tags.svelte';
+	import TagChip from './TagChip.svelte';
 
 	interface Props {
 		contact: Contact;
@@ -11,12 +13,11 @@
 
 	const urgencyLevel = $derived(getUrgencyLevel(contact));
 	const lastContactedText = $derived(formatLastContacted(contact.lastContacted));
+	const contactTags = $derived(tagsStore.getByIds(contact.tags || []));
 
-	const statusColors = {
-		'on-track': 'bg-emerald-400',
-		'due-soon': 'bg-amber-400',
-		overdue: 'bg-red-400'
-	};
+	// Only show indicator for contacts needing attention
+	const showIndicator = $derived(urgencyLevel === 'due-soon' || urgencyLevel === 'overdue');
+	const indicatorColor = $derived(urgencyLevel === 'overdue' ? 'bg-orange-400' : 'bg-amber-300');
 </script>
 
 <button
@@ -38,13 +39,24 @@
 				{contact.name.charAt(0).toUpperCase()}
 			</div>
 		{/if}
-		<div
-			class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white {statusColors[urgencyLevel]}"
-		></div>
+		{#if showIndicator}
+			<div
+				class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white {indicatorColor}"
+			></div>
+		{/if}
 	</div>
 
 	<div class="min-w-0 flex-1">
-		<h3 class="truncate font-semibold text-stone-800">{contact.name}</h3>
+		<div class="flex items-center gap-2">
+			<h3 class="truncate font-semibold text-stone-800">{contact.name}</h3>
+			{#if contactTags.length > 0}
+				<div class="flex flex-shrink-0 gap-1">
+					{#each contactTags as tag (tag.id)}
+						<TagChip {tag} size="sm" />
+					{/each}
+				</div>
+			{/if}
+		</div>
 		<p class="text-sm text-stone-500">
 			{lastContactedText} · {contact.cadence ?? 'no cadence'}
 		</p>

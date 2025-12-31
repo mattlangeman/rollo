@@ -52,10 +52,10 @@
 			.force('x', d3.forceX(width / 2).strength(0.05))
 			.force('y', d3.forceY(height / 2).strength(0.05))
 			.on('tick', () => {
-				// Keep nodes within bounds
+				// Keep nodes within bounds (extra bottom padding for hover text)
 				nodeDataRef.forEach((d) => {
 					d.x = Math.max(BUBBLE_RADIUS + 4, Math.min(width - BUBBLE_RADIUS - 4, d.x));
-					d.y = Math.max(BUBBLE_RADIUS + 4, Math.min(height - BUBBLE_RADIUS - 4, d.y));
+					d.y = Math.max(BUBBLE_RADIUS + 4, Math.min(height - BUBBLE_RADIUS - 28, d.y));
 				});
 				nodes = nodeDataRef.map((d) => ({ contact: d.contact, x: d.x, y: d.y }));
 			});
@@ -128,7 +128,7 @@
 
 <div class="relative h-56 w-full overflow-hidden" bind:this={containerEl}>
 	<!-- Gradient background -->
-	<div class="absolute inset-0 bg-gradient-to-b from-amber-50 via-orange-50/80 to-white"></div>
+	<div class="absolute inset-0 bg-gradient-to-b from-amber-50 via-orange-50/80 via-70% to-amber-50/30"></div>
 
 	<!-- Decorative blur circles -->
 	<div class="absolute left-6 top-6 h-32 w-32 rounded-full bg-amber-200/40 blur-3xl"></div>
@@ -139,7 +139,7 @@
 	{#each nodes as node, i}
 		<button
 			type="button"
-			class="bubble group absolute cursor-grab focus:outline-none active:cursor-grabbing"
+			class="bubble group absolute cursor-grab focus:outline-none active:cursor-grabbing hover:z-20"
 			style="left: {node.x}px; top: {node.y}px; transform: translate(-50%, -50%); touch-action: none;"
 			onpointerdown={(e) => handleDragStart(e, i)}
 			onclick={() => oncontactclick?.(node.contact)}
@@ -171,7 +171,7 @@
 			</div>
 
 			<div
-				class="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100"
+				class="pointer-events-none absolute -bottom-6 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100"
 			>
 				<span
 					class="rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-stone-600 shadow-sm"

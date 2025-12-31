@@ -22,7 +22,7 @@
 
 <div class="flex flex-col">
 	<!-- Section header -->
-	<div class="flex items-center justify-between border-b border-stone-100 bg-white px-5 py-2.5">
+	<div class="flex items-center justify-between border-b border-stone-100 bg-gradient-to-b from-amber-50/30 to-white px-5 py-2.5">
 		<span class="text-xs font-semibold uppercase tracking-wider text-stone-400">
 			Active contacts
 		</span>

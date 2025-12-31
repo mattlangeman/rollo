@@ -1,5 +1,26 @@
 export type ContactState = 'pool' | 'someday' | 'active';
 
+// Tag colors - Trello-like palette
+export type TagColor = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink' | 'gray';
+
+export interface Tag {
+	id: string;
+	name: string;
+	color: TagColor;
+}
+
+export const TAG_COLORS: Record<TagColor, { bg: string; text: string }> = {
+	red: { bg: 'bg-red-100', text: 'text-red-700' },
+	orange: { bg: 'bg-orange-100', text: 'text-orange-700' },
+	yellow: { bg: 'bg-yellow-100', text: 'text-yellow-700' },
+	green: { bg: 'bg-green-100', text: 'text-green-700' },
+	teal: { bg: 'bg-teal-100', text: 'text-teal-700' },
+	blue: { bg: 'bg-blue-100', text: 'text-blue-700' },
+	purple: { bg: 'bg-purple-100', text: 'text-purple-700' },
+	pink: { bg: 'bg-pink-100', text: 'text-pink-700' },
+	gray: { bg: 'bg-stone-100', text: 'text-stone-700' }
+};
+
 export type Cadence = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 
 export type ContactMethod = 'call' | 'text' | 'email' | 'in-person' | 'video' | 'other';

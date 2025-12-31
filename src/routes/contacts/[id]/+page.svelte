@@ -3,29 +3,55 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { contactsStore } from '$lib/stores/contacts.svelte';
+	import { tagsStore } from '$lib/stores/tags.svelte';
 	import { sampleContacts } from '$lib/data/sampleContacts';
+	import { TAG_COLORS, type Tag, type TagColor } from '$lib/types/contact';
+	import TagChip from '$lib/components/TagChip.svelte';
 	import { daysUntilDue, formatLastContacted, getUrgencyLevel } from '$lib/utils/urgency';
+	import { deviceContacts, ContactOpener } from '$lib/services/deviceContacts';
+	import { Capacitor } from '@capacitor/core';
+	import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 	import type { Contact, ContactMethod, Cadence, Kid, Partner, RelationshipFields } from '$lib/types/contact';
 	import RelationshipFieldsComponent from '$lib/components/RelationshipFields.svelte';
 	import KidChip from '$lib/components/KidChip.svelte';
 	import PartnerChip from '$lib/components/PartnerChip.svelte';
 	import BottomSheetModal from '$lib/components/BottomSheetModal.svelte';
+	import { Calendar } from '$lib/components/ui/calendar';
+	import { today, getLocalTimeZone, type DateValue, CalendarDate } from '@internationalized/date';
 
 	let contact = $state<Contact | null>(null);
+	let deviceContactInfo = $state<{ phone?: string; email?: string } | null>(null);
 	let selectedMethod = $state<ContactMethod | undefined>(undefined);
 	let logNote = $state('');
 	let showCadencePicker = $state(false);
 	let showSnoozePicker = $state(false);
-	let showDatePicker = $state(false);
-	let selectedDate = $state('');
+	let calendarOpen = $state(false);
+	let selectedCalendarDate = $state<DateValue | undefined>(undefined);
 	let showReachOutModal = $state(false);
 	let showAddDetailPicker = $state(false);
 	let showRemoveConfirm = $state(false);
+	let showDeleteConfirm = $state(false);
+	let showPromoteToActive = $state(false);
+	let promoteSelectedCadence = $state<Cadence>('monthly');
+	let showPhotoPicker = $state(false);
+	let showEditProfile = $state(false);
+	let editName = $state('');
+	let showAddHistory = $state(false);
+	let historyDate = $state('');
+	let historyNote = $state('');
+	let editingHistoryIndex = $state<number | null>(null);
+	let showTagPicker = $state(false);
+	let newTagName = $state('');
+	let newTagColor = $state<TagColor>('blue');
+	let editingTagId = $state<string | null>(null);
+	let editTagName = $state('');
+	let editTagColor = $state<TagColor>('blue');
 
 	// Inline editing states
 	let editingField = $state<string | null>(null);
 	let editValue = $state('');
 
+	
 	const contactMethods: { method: ContactMethod; icon: string; label: string }[] = [
 		{ method: 'call', icon: '📞', label: 'Call' },
 		{ method: 'text', icon: '💬', label: 'Text' },
@@ -182,6 +208,7 @@
 
 	onMount(() => {
 		contactsStore.init();
+		tagsStore.init();
 		if (contactsStore.all.length === 0) {
 			contactsStore.loadSampleData(sampleContacts);
 		}
@@ -196,10 +223,28 @@
 	}
 
 	// Keep contact in sync with store updates
+	// Must read from contactsStore.all to establish reactive tracking
 	$effect(() => {
 		const id = $page.params.id;
+		const _ = contactsStore.all; // establish reactive dependency on the store
 		if (id) {
 			contact = contactsStore.getById(id) ?? null;
+		}
+	});
+
+	// Fetch device contact info for quick actions
+	$effect(() => {
+		if (contact?.deviceContactId) {
+			deviceContacts.getContactById(contact.deviceContactId).then((dc) => {
+				if (dc) {
+					deviceContactInfo = {
+						phone: dc.phoneNumbers?.[0]?.number,
+						email: dc.emails?.[0]?.address
+					};
+				}
+			});
+		} else {
+			deviceContactInfo = null;
 		}
 	});
 
@@ -226,45 +271,35 @@
 		if (!contact) return;
 		contactsStore.snooze(contact.id, days);
 		showSnoozePicker = false;
-		showDatePicker = false;
 		goto('/');
 	}
 
 	function openDatePicker() {
 		// Set initial date to current snooze date or tomorrow
 		if (contact?.snoozedUntil && contact.snoozedUntil > new Date()) {
-			selectedDate = formatDateForInput(contact.snoozedUntil);
+			const d = contact.snoozedUntil;
+			selectedCalendarDate = new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
 		} else {
-			const tomorrow = new Date();
-			tomorrow.setDate(tomorrow.getDate() + 1);
-			selectedDate = formatDateForInput(tomorrow);
+			selectedCalendarDate = today(getLocalTimeZone()).add({ days: 1 });
 		}
-		showDatePicker = true;
+		calendarOpen = true;
+	}
+
+	function closeCalendar() {
+		calendarOpen = false;
+	}
+
+	function handleCalendarSelect(date: DateValue | undefined) {
+		if (!contact || !date) return;
+		const jsDate = new Date(date.year, date.month - 1, date.day, 12, 0, 0);
+		contactsStore.update(contact.id, { snoozedUntil: jsDate });
+		calendarOpen = false;
 		showSnoozePicker = false;
-	}
-
-	function formatDateForInput(date: Date): string {
-		return date.toISOString().split('T')[0];
-	}
-
-	function getMinDate(): string {
-		const tomorrow = new Date();
-		tomorrow.setDate(tomorrow.getDate() + 1);
-		return formatDateForInput(tomorrow);
-	}
-
-	function handleDateSelect() {
-		if (!contact || !selectedDate) return;
-		const date = new Date(selectedDate + 'T12:00:00');
-		contactsStore.update(contact.id, { snoozedUntil: date });
-		showDatePicker = false;
 		goto('/');
 	}
 
-	function closeDatePicker() {
-		showDatePicker = false;
-		selectedDate = '';
-	}
+	// Minimum date for calendar (tomorrow)
+	const minDate = $derived(today(getLocalTimeZone()).add({ days: 1 }));
 
 	function handleCadenceChange(cadence: Cadence) {
 		if (!contact) return;
@@ -278,10 +313,22 @@
 		goto('/');
 	}
 
+	function handlePromoteToActive() {
+		if (!contact) return;
+		contactsStore.changeState(contact.id, 'active', promoteSelectedCadence);
+		showPromoteToActive = false;
+	}
+
 	function handleRemove() {
 		if (!contact) return;
 		contactsStore.changeState(contact.id, 'pool');
 		goto('/');
+	}
+
+	function handlePermanentDelete() {
+		if (!contact) return;
+		contactsStore.delete(contact.id);
+		goto('/people?tab=pool');
 	}
 
 	function startEditing(field: string, currentValue: string | string[] | undefined) {
@@ -369,14 +416,266 @@
 		showSnoozePicker = false;
 	}
 
-	function formatDate(date: Date): string {
-		return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+	function formatDateParts(date: Date): { monthDay: string; year: string } {
+		return {
+			monthDay: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+			year: date.getFullYear().toString()
+		};
 	}
 
 	function getMethodLabel(method?: ContactMethod): string {
 		if (!method) return '';
 		const found = contactMethods.find((m) => m.method === method);
 		return found ? found.label : method;
+	}
+
+	function renderNote(text: string): string {
+		// Escape HTML to prevent XSS
+		const escaped = text
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;');
+
+		// Process line by line
+		const lines = escaped.split('\n');
+		let inList = false;
+		let result: string[] = [];
+
+		for (const line of lines) {
+			const bulletMatch = line.match(/^(\s*)[-*]\s+(.+)$/);
+			if (bulletMatch) {
+				if (!inList) {
+					result.push('<ul class="list-disc list-inside space-y-0.5">');
+					inList = true;
+				}
+				result.push(`<li>${bulletMatch[2]}</li>`);
+			} else {
+				if (inList) {
+					result.push('</ul>');
+					inList = false;
+				}
+				if (line.trim()) {
+					result.push(`<p>${line}</p>`);
+				} else {
+					result.push('<br/>');
+				}
+			}
+		}
+		if (inList) {
+			result.push('</ul>');
+		}
+
+		return result.join('');
+	}
+
+	async function openInContacts() {
+		if (!contact?.deviceContactId) return;
+		await deviceContacts.openContact(contact.deviceContactId);
+	}
+
+	async function openExternalUrl(url: string) {
+		if (Capacitor.isNativePlatform()) {
+			// Use our native plugin for proper back navigation on Android
+			await ContactOpener.openUrl({ url });
+		} else {
+			window.location.href = url;
+		}
+	}
+
+	function handleCall() {
+		if (!deviceContactInfo?.phone) return;
+		// tel: opens the dialer with number ready (doesn't immediately call)
+		openExternalUrl(`tel:${deviceContactInfo.phone}`);
+	}
+
+	function handleText() {
+		if (!deviceContactInfo?.phone) return;
+		openExternalUrl(`sms:${deviceContactInfo.phone}`);
+	}
+
+	function handleEmail() {
+		if (!deviceContactInfo?.email) return;
+		openExternalUrl(`mailto:${deviceContactInfo.email}`);
+	}
+
+	async function handlePhotoFromCamera() {
+		showPhotoPicker = false;
+		try {
+			const photo = await Camera.getPhoto({
+				quality: 90,
+				allowEditing: true,
+				resultType: CameraResultType.DataUrl,
+				source: CameraSource.Camera,
+				width: 400,
+				height: 400
+			});
+			if (photo.dataUrl && contact) {
+				contactsStore.update(contact.id, { photo: photo.dataUrl });
+			}
+		} catch (e) {
+			// User cancelled or error - ignore
+			console.log('Camera cancelled or error:', e);
+		}
+	}
+
+	async function handlePhotoFromGallery() {
+		showPhotoPicker = false;
+		try {
+			const photo = await Camera.getPhoto({
+				quality: 90,
+				allowEditing: true,
+				resultType: CameraResultType.DataUrl,
+				source: CameraSource.Photos,
+				width: 400,
+				height: 400
+			});
+			if (photo.dataUrl && contact) {
+				contactsStore.update(contact.id, { photo: photo.dataUrl });
+			}
+		} catch (e) {
+			// User cancelled or error - ignore
+			console.log('Gallery cancelled or error:', e);
+		}
+	}
+
+	function handleRemovePhoto() {
+		if (!contact) return;
+		contactsStore.update(contact.id, { photo: undefined });
+		showPhotoPicker = false;
+	}
+
+	function openEditProfile() {
+		if (!contact) return;
+		editName = contact.name;
+		showEditProfile = true;
+	}
+
+	function saveProfileName() {
+		if (!contact || !editName.trim()) return;
+		contactsStore.update(contact.id, { name: editName.trim() });
+	}
+
+	function closeEditProfile() {
+		showEditProfile = false;
+		editName = '';
+	}
+
+	function openAddHistory() {
+		historyDate = new Date().toISOString().split('T')[0]; // Default to today
+		historyNote = '';
+		showAddHistory = true;
+	}
+
+	function closeAddHistory() {
+		showAddHistory = false;
+		historyDate = '';
+		historyNote = '';
+		editingHistoryIndex = null;
+	}
+
+	function saveHistoryEntry() {
+		if (!contact || !historyDate || !historyNote.trim()) return;
+
+		const newEntry = {
+			date: new Date(historyDate + 'T12:00:00'), // Noon to avoid timezone issues
+			note: historyNote.trim()
+		};
+
+		let updatedHistory;
+		if (editingHistoryIndex !== null) {
+			// Editing existing entry
+			updatedHistory = [...contact.contactHistory];
+			updatedHistory[editingHistoryIndex] = {
+				...updatedHistory[editingHistoryIndex],
+				date: newEntry.date,
+				note: newEntry.note
+			};
+		} else {
+			// Adding new entry
+			updatedHistory = [...contact.contactHistory, newEntry];
+		}
+
+		// Sort by date
+		updatedHistory.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+		contactsStore.update(contact.id, { contactHistory: updatedHistory });
+		closeAddHistory();
+	}
+
+	function editHistoryEntry(index: number) {
+		if (!contact) return;
+		const entry = contact.contactHistory[index];
+		historyDate = entry.date.toISOString().split('T')[0];
+		historyNote = entry.note ?? '';
+		editingHistoryIndex = index;
+		showAddHistory = true;
+	}
+
+	function deleteHistoryEntry() {
+		if (!contact || editingHistoryIndex === null) return;
+		const updatedHistory = contact.contactHistory.filter((_, i) => i !== editingHistoryIndex);
+		contactsStore.update(contact.id, { contactHistory: updatedHistory });
+		closeAddHistory();
+	}
+
+	// Tag management
+	const contactTags = $derived(contact ? tagsStore.getByIds(contact.tags ?? []) : []);
+	const availableColors: TagColor[] = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'gray'];
+
+	function toggleTag(tagId: string) {
+		if (!contact) return;
+		const currentTags = contact.tags ?? [];
+		const newTags = currentTags.includes(tagId)
+			? currentTags.filter((id) => id !== tagId)
+			: [...currentTags, tagId];
+		contactsStore.update(contact.id, { tags: newTags });
+	}
+
+	function createAndAddTag() {
+		if (!contact || !newTagName.trim()) return;
+		const tag = tagsStore.create(newTagName.trim(), newTagColor);
+		const currentTags = contact.tags ?? [];
+		contactsStore.update(contact.id, { tags: [...currentTags, tag.id] });
+		newTagName = '';
+		newTagColor = 'blue';
+	}
+
+	function closeTagPicker() {
+		showTagPicker = false;
+		newTagName = '';
+		newTagColor = 'blue';
+		editingTagId = null;
+		editTagName = '';
+		editTagColor = 'blue';
+	}
+
+	function startEditingTag(tag: Tag) {
+		editingTagId = tag.id;
+		editTagName = tag.name;
+		editTagColor = tag.color;
+	}
+
+	function saveTagEdit() {
+		if (!editingTagId || !editTagName.trim()) return;
+		tagsStore.update(editingTagId, { name: editTagName.trim(), color: editTagColor });
+		editingTagId = null;
+		editTagName = '';
+		editTagColor = 'blue';
+	}
+
+	function cancelTagEdit() {
+		editingTagId = null;
+		editTagName = '';
+		editTagColor = 'blue';
+	}
+
+	function deleteTag(tagId: string) {
+		// Remove from all contacts first
+		if (contact?.tags?.includes(tagId)) {
+			contactsStore.update(contact.id, { tags: contact.tags.filter(id => id !== tagId) });
+		}
+		tagsStore.delete(tagId);
+		editingTagId = null;
 	}
 </script>
 
@@ -387,11 +686,12 @@
 			class="relative flex h-full w-full flex-col overflow-hidden bg-white sm:mx-auto sm:my-4 sm:h-auto sm:max-h-[800px] sm:max-w-sm sm:rounded-3xl sm:shadow-2xl"
 		>
 			<!-- Header -->
-			<div class="relative bg-gradient-to-b from-amber-50 to-white px-4 pb-2 pt-2">
+			<div class="relative bg-gradient-to-b from-amber-50 to-white px-4 pb-2 pt-2" style="padding-top: calc(env(safe-area-inset-top, 0px) + 0.25rem);">
 				<button
 					type="button"
-					onclick={() => goto('/')}
-					class="absolute left-4 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-stone-600 shadow-sm"
+					onclick={() => history.back()}
+					class="absolute left-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-stone-600 shadow-sm"
+					style="top: calc(env(safe-area-inset-top, 0px) + 0.25rem);"
 					aria-label="Go back"
 				>
 					<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -411,21 +711,32 @@
 						{/if}
 					</div>
 
-					<!-- Name -->
+					<!-- Name + Edit link -->
 					<h1 class="mt-2 text-xl font-semibold text-stone-800">{contact.name}</h1>
+					<button
+						type="button"
+						onclick={openEditProfile}
+						class="mt-0.5 flex items-center gap-1 text-xs text-stone-400 hover:text-stone-600"
+					>
+						<svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+						</svg>
+						<span>Edit</span>
+					</button>
 
-					<!-- Cadence (tappable) -->
-					<div class="relative mt-1">
-						<button
-							type="button"
-							onclick={() => (showCadencePicker = !showCadencePicker)}
-							class="flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-600 hover:bg-stone-200"
-						>
-							<span class="capitalize">{contact.cadence ?? 'No cadence'}</span>
-							<svg class="h-3.5 w-3.5 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-							</svg>
-						</button>
+					<!-- Cadence (tappable) and device contact link -->
+					<div class="mt-1 flex items-center gap-2">
+						<div class="relative">
+							<button
+								type="button"
+								onclick={() => (showCadencePicker = !showCadencePicker)}
+								class="flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-600 hover:bg-stone-200"
+							>
+								<span class="capitalize">{contact.cadence ?? 'No cadence'}</span>
+								<svg class="h-3.5 w-3.5 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+								</svg>
+							</button>
 
 						<!-- Cadence picker dropdown -->
 						{#if showCadencePicker}
@@ -447,6 +758,21 @@
 								{/each}
 							</div>
 						{/if}
+						</div>
+
+						{#if contact.deviceContactId}
+							<button
+								type="button"
+								onclick={openInContacts}
+								class="flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-600 hover:bg-blue-100"
+								title="Open in Contacts app"
+							>
+								<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+								</svg>
+								<span>Contacts</span>
+							</button>
+						{/if}
 					</div>
 
 					<!-- Last contacted + nudge badge -->
@@ -459,6 +785,46 @@
 							</span>
 						{/if}
 					</div>
+
+					<!-- Quick action buttons -->
+					{#if deviceContactInfo?.phone || deviceContactInfo?.email}
+						<div class="mt-3 flex items-center justify-center gap-4">
+							{#if deviceContactInfo.phone}
+								<button
+									type="button"
+									onclick={handleCall}
+									class="flex h-12 w-12 items-center justify-center rounded-full bg-stone-100 text-amber-500 transition-colors hover:bg-stone-200 hover:text-amber-600 active:bg-stone-300"
+									title="Call"
+								>
+									<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+									</svg>
+								</button>
+								<button
+									type="button"
+									onclick={handleText}
+									class="flex h-12 w-12 items-center justify-center rounded-full bg-stone-100 text-amber-500 transition-colors hover:bg-stone-200 hover:text-amber-600 active:bg-stone-300"
+									title="Text"
+								>
+									<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+									</svg>
+								</button>
+							{/if}
+							{#if deviceContactInfo.email}
+								<button
+									type="button"
+									onclick={handleEmail}
+									class="flex h-12 w-12 items-center justify-center rounded-full bg-stone-100 text-amber-500 transition-colors hover:bg-stone-200 hover:text-amber-600 active:bg-stone-300"
+									title="Email"
+								>
+									<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+									</svg>
+								</button>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			</div>
 
@@ -536,6 +902,25 @@
 
 			<!-- Scrollable content -->
 			<div class="flex-1 overflow-y-auto">
+				<!-- Tags section -->
+				<div class="border-b border-stone-100 px-4 py-3">
+					<div class="flex flex-wrap items-center gap-2">
+						{#each contactTags as tag}
+							<TagChip {tag} onclick={() => (showTagPicker = true)} />
+						{/each}
+						<button
+							type="button"
+							onclick={() => (showTagPicker = true)}
+							class="inline-flex items-center gap-1 rounded-full border border-dashed border-stone-300 px-2 py-0.5 text-sm text-stone-400 hover:border-stone-400 hover:text-stone-500"
+						>
+							<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+							</svg>
+							<span>Add tag</span>
+						</button>
+					</div>
+				</div>
+
 				<!-- Notes section -->
 				<div class="border-b border-stone-100 px-4 py-4">
 					<h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-400">Notes</h2>
@@ -721,44 +1106,112 @@
 					<h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-400">History</h2>
 
 					{#if contact.contactHistory.length > 0}
-						<div class="space-y-3">
-							{#each [...contact.contactHistory].reverse().slice(0, 10) as log}
-								<div class="flex gap-3">
-									<div class="text-sm text-stone-400">{formatDate(log.date)}</div>
-									<div class="flex-1">
-										<div class="text-sm text-stone-600">
-											{log.method ? getMethodLabel(log.method) : 'Contact'}
-										</div>
+						<div class="space-y-4">
+							{#each [...contact.contactHistory].reverse().slice(0, 10) as log, reversedIndex}
+								{@const actualIndex = contact.contactHistory.length - 1 - reversedIndex}
+								<button
+									type="button"
+									onclick={() => editHistoryEntry(actualIndex)}
+									class="flex w-full gap-3 rounded-lg p-1 -m-1 text-left hover:bg-stone-50 active:bg-stone-100"
+								>
+									<div class="flex-shrink-0 w-12 text-right">
+										<div class="text-sm text-stone-400">{log.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+										<div class="text-sm text-stone-400">{log.date.getFullYear()}</div>
+									</div>
+									<div class="flex-1 min-w-0">
+										{#if log.method}
+											<div class="text-sm font-medium text-stone-600">
+												{getMethodLabel(log.method)}
+											</div>
+										{/if}
 										{#if log.note}
-											<p class="mt-0.5 text-sm text-stone-500">"{log.note}"</p>
+											<div class="text-sm text-stone-600 [&_ul]:mt-1 [&_p]:leading-relaxed">
+												{@html renderNote(log.note)}
+											</div>
 										{/if}
 									</div>
-								</div>
+								</button>
 							{/each}
 						</div>
 					{:else}
-						<p class="text-sm text-stone-400">No contact history yet</p>
+						<p class="text-sm text-stone-400">No notes yet</p>
 					{/if}
+
+					<!-- Add note button -->
+					<button
+						type="button"
+						onclick={openAddHistory}
+						class="mt-3 flex items-center gap-1 text-sm text-stone-400 hover:text-stone-600"
+					>
+						<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+						</svg>
+						<span>Add note</span>
+					</button>
 				</div>
 
 				<!-- Bottom actions -->
 				<div class="px-4 py-4">
-					<button
-						type="button"
-						onclick={handleMoveToSomeday}
-						class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
-					>
-						<span>📦</span>
-						<span>Move to Someday</span>
-					</button>
-					<button
-						type="button"
-						onclick={() => (showRemoveConfirm = true)}
-						class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
-					>
-						<span>🗑️</span>
-						<span>Remove from Rollo</span>
-					</button>
+					{#if contact.state === 'active'}
+						<button
+							type="button"
+							onclick={handleMoveToSomeday}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
+						>
+							<span>📦</span>
+							<span>Move to Someday</span>
+						</button>
+						<button
+							type="button"
+							onclick={() => (showRemoveConfirm = true)}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
+						>
+							<span>📦</span>
+							<span>Move to Pool</span>
+						</button>
+					{:else if contact.state === 'someday'}
+						<button
+							type="button"
+							onclick={() => (showPromoteToActive = true)}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-amber-600 hover:bg-amber-50"
+						>
+							<span>⭐</span>
+							<span>Move to Active</span>
+						</button>
+						<button
+							type="button"
+							onclick={() => (showRemoveConfirm = true)}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
+						>
+							<span>📦</span>
+							<span>Move to Pool</span>
+						</button>
+					{:else if contact.state === 'pool'}
+						<button
+							type="button"
+							onclick={() => (showPromoteToActive = true)}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-amber-600 hover:bg-amber-50"
+						>
+							<span>⭐</span>
+							<span>Move to Active</span>
+						</button>
+						<button
+							type="button"
+							onclick={handleMoveToSomeday}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-stone-500 hover:bg-stone-50"
+						>
+							<span>📦</span>
+							<span>Move to Someday</span>
+						</button>
+						<button
+							type="button"
+							onclick={() => (showDeleteConfirm = true)}
+							class="flex w-full items-center gap-2 rounded-lg py-2 text-sm text-red-500 hover:bg-red-50"
+						>
+							<span>🗑️</span>
+							<span>Permanently delete</span>
+						</button>
+					{/if}
 				</div>
 			</div>
 
@@ -814,9 +1267,9 @@
 
 			<!-- Remove Confirmation Modal -->
 			<BottomSheetModal open={showRemoveConfirm} onClose={() => (showRemoveConfirm = false)}>
-				<h2 class="text-lg font-semibold text-stone-800">Remove {contact.name}?</h2>
+				<h2 class="text-lg font-semibold text-stone-800">Move to Pool?</h2>
 				<p class="mt-2 text-sm text-stone-500">
-					They'll be moved back to your contacts pool. You can add them again later.
+					{contact.name} will be moved back to the Pool. You can add them again later by searching.
 				</p>
 
 				<div class="mt-6 flex gap-3">
@@ -830,44 +1283,57 @@
 					<button
 						type="button"
 						onclick={handleRemove}
-						class="flex-1 rounded-xl bg-red-500 py-3 text-center font-medium text-white shadow-sm hover:bg-red-600 active:bg-red-700"
+						class="flex-1 rounded-xl bg-stone-500 py-3 text-center font-medium text-white shadow-sm hover:bg-stone-600 active:bg-stone-700"
 					>
-						Remove
+						Move to Pool
 					</button>
 				</div>
 			</BottomSheetModal>
 
-			<!-- Date Picker Modal -->
-			<BottomSheetModal open={showDatePicker} onClose={closeDatePicker} centered closeOnBackdropClick={false}>
-				<h2 class="text-lg font-semibold text-stone-800">Pick a date</h2>
-				<p class="mt-1 text-sm text-stone-500">When should we remind you?</p>
-
-				<div class="mt-4">
-					<input
-						type="date"
-						bind:value={selectedDate}
-						min={getMinDate()}
-						class="w-full rounded-lg border border-stone-200 px-4 py-3 text-base focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
-					/>
-				</div>
+			<!-- Permanent Delete Confirmation Modal -->
+			<BottomSheetModal open={showDeleteConfirm} onClose={() => (showDeleteConfirm = false)}>
+				<h2 class="text-lg font-semibold text-red-600">Permanently delete {contact.name}?</h2>
+				<p class="mt-2 text-sm text-stone-500">
+					This will permanently remove {contact.name} and all their notes, history, and data. This cannot be undone.
+				</p>
 
 				<div class="mt-6 flex gap-3">
 					<button
 						type="button"
-						onclick={closeDatePicker}
+						onclick={() => (showDeleteConfirm = false)}
 						class="flex-1 rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
 					>
 						Cancel
 					</button>
 					<button
 						type="button"
-						onclick={handleDateSelect}
-						disabled={!selectedDate}
-						class="flex-1 rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50"
+						onclick={handlePermanentDelete}
+						class="flex-1 rounded-xl bg-red-500 py-3 text-center font-medium text-white shadow-sm hover:bg-red-600 active:bg-red-700"
 					>
-						Set reminder
+						Delete Forever
 					</button>
 				</div>
+			</BottomSheetModal>
+
+			<!-- Calendar Modal -->
+			<BottomSheetModal open={calendarOpen} onClose={closeCalendar}>
+				<h2 class="text-lg font-semibold text-stone-800">Pick a date</h2>
+				<div class="mt-4 flex justify-center">
+					<Calendar
+						type="single"
+						bind:value={selectedCalendarDate}
+						onValueChange={handleCalendarSelect}
+						minValue={minDate}
+						class="text-base [--cell-size:2.75rem]"
+					/>
+				</div>
+				<button
+					type="button"
+					onclick={closeCalendar}
+					class="mt-4 w-full rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
+				>
+					Cancel
+				</button>
 			</BottomSheetModal>
 
 			<!-- Add Kid Modal -->
@@ -892,8 +1358,11 @@
 					<span class="block text-sm font-medium text-stone-600">Age</span>
 					<div class="mt-1 flex gap-2">
 						<select
-							bind:value={newKidAgeMode}
-							onchange={() => (newKidAgeValue = '')}
+							value={newKidAgeMode}
+							onchange={(e) => {
+								newKidAgeMode = e.currentTarget.value as AgeMode;
+								newKidAgeValue = '';
+							}}
 							aria-label="Age type"
 							class="rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
 						>
@@ -904,7 +1373,8 @@
 						{#if newKidAgeMode === 'age'}
 							<input
 								type="number"
-								bind:value={newKidAgeValue}
+								value={newKidAgeValue}
+								oninput={(e) => (newKidAgeValue = e.currentTarget.value)}
 								placeholder="e.g. 7"
 								min="0"
 								max="120"
@@ -913,7 +1383,8 @@
 						{:else if newKidAgeMode === 'year'}
 							<input
 								type="number"
-								bind:value={newKidAgeValue}
+								value={newKidAgeValue}
+								oninput={(e) => (newKidAgeValue = e.currentTarget.value)}
 								placeholder="e.g. 2017"
 								min="1900"
 								max={new Date().getFullYear()}
@@ -993,6 +1464,364 @@
 						Add
 					</button>
 				</div>
+			</BottomSheetModal>
+
+			<!-- Promote to Active Modal -->
+			<BottomSheetModal open={showPromoteToActive} onClose={() => (showPromoteToActive = false)}>
+				<h2 class="text-lg font-semibold text-stone-800">Move to Active</h2>
+				<p class="mt-2 text-sm text-stone-500">Set a reminder cadence for {contact.name}</p>
+
+				<div class="mt-4 flex flex-wrap gap-2">
+					{#each cadenceOptions as option (option.value)}
+						<button
+							type="button"
+							class="rounded-full px-4 py-2 text-sm font-medium transition-colors {promoteSelectedCadence ===
+							option.value
+								? 'bg-amber-500 text-white'
+								: 'bg-stone-100 text-stone-600 hover:bg-stone-200'}"
+							onclick={() => (promoteSelectedCadence = option.value)}
+						>
+							{option.label}
+						</button>
+					{/each}
+				</div>
+
+				<div class="mt-6 flex gap-3">
+					<button
+						type="button"
+						onclick={() => (showPromoteToActive = false)}
+						class="flex-1 rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						onclick={handlePromoteToActive}
+						class="flex-1 rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600"
+					>
+						Move to Active
+					</button>
+				</div>
+			</BottomSheetModal>
+
+			<!-- Edit Profile Modal -->
+			<BottomSheetModal open={showEditProfile} onClose={closeEditProfile}>
+				<h2 class="text-lg font-semibold text-stone-800">Edit Profile</h2>
+
+				<!-- Photo section -->
+				<div class="mt-4 flex flex-col items-center">
+					<button
+						type="button"
+						onclick={() => (showPhotoPicker = true)}
+						class="group relative h-20 w-20 overflow-hidden rounded-full border-2 border-stone-200"
+					>
+						{#if contact.photo}
+							<img src={contact.photo} alt={contact.name} class="h-full w-full object-cover" />
+						{:else}
+							<div class="flex h-full w-full items-center justify-center bg-stone-200 text-3xl text-stone-500">
+								{contact.name.charAt(0).toUpperCase()}
+							</div>
+						{/if}
+						<div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20 group-active:bg-black/30">
+							<svg class="h-6 w-6 text-white opacity-0 group-hover:opacity-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+								<path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+							</svg>
+						</div>
+					</button>
+					<button
+						type="button"
+						onclick={() => (showPhotoPicker = true)}
+						class="mt-2 text-sm text-amber-600 hover:text-amber-700"
+					>
+						Change photo
+					</button>
+				</div>
+
+				<!-- Name input -->
+				<div class="mt-4">
+					<label class="block text-sm font-medium text-stone-600">
+						Name
+						<input
+							type="text"
+							bind:value={editName}
+							oninput={saveProfileName}
+							class="mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-base font-normal text-stone-800 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+						/>
+					</label>
+				</div>
+
+				<button
+					type="button"
+					onclick={closeEditProfile}
+					class="mt-6 w-full rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600"
+				>
+					Done
+				</button>
+			</BottomSheetModal>
+
+			<!-- Photo Picker Modal -->
+			<BottomSheetModal open={showPhotoPicker} onClose={() => (showPhotoPicker = false)}>
+				<h2 class="text-lg font-semibold text-stone-800">Update Photo</h2>
+
+				<div class="mt-4 space-y-2">
+					<button
+						type="button"
+						onclick={handlePhotoFromCamera}
+						class="flex w-full items-center gap-3 rounded-xl bg-stone-50 px-4 py-3 text-left hover:bg-stone-100"
+					>
+						<div class="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+							<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+								<path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+							</svg>
+						</div>
+						<div>
+							<p class="font-medium text-stone-800">Take Photo</p>
+							<p class="text-sm text-stone-500">Use camera to take a new photo</p>
+						</div>
+					</button>
+
+					<button
+						type="button"
+						onclick={handlePhotoFromGallery}
+						class="flex w-full items-center gap-3 rounded-xl bg-stone-50 px-4 py-3 text-left hover:bg-stone-100"
+					>
+						<div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+							<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+							</svg>
+						</div>
+						<div>
+							<p class="font-medium text-stone-800">Choose from Gallery</p>
+							<p class="text-sm text-stone-500">Pick an existing photo</p>
+						</div>
+					</button>
+
+					{#if contact.photo}
+						<button
+							type="button"
+							onclick={handleRemovePhoto}
+							class="flex w-full items-center gap-3 rounded-xl bg-stone-50 px-4 py-3 text-left hover:bg-red-50"
+						>
+							<div class="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+								<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+								</svg>
+							</div>
+							<div>
+								<p class="font-medium text-red-600">Remove Photo</p>
+								<p class="text-sm text-stone-500">Go back to initials</p>
+							</div>
+						</button>
+					{/if}
+				</div>
+
+				<button
+					type="button"
+					onclick={() => (showPhotoPicker = false)}
+					class="mt-4 w-full rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
+				>
+					Cancel
+				</button>
+			</BottomSheetModal>
+
+			<!-- Add/Edit Note Modal -->
+			<BottomSheetModal open={showAddHistory} onClose={closeAddHistory}>
+				<h2 class="text-lg font-semibold text-stone-800">
+					{editingHistoryIndex !== null ? 'Edit Note' : 'Add Note'}
+				</h2>
+				<p class="mt-1 text-sm text-stone-500">
+					{editingHistoryIndex !== null ? 'Update this note' : 'Record a past interaction or note'}
+				</p>
+
+				<!-- Date input -->
+				<div class="mt-4">
+					<label class="block text-sm font-medium text-stone-600">
+						Date
+						<input
+							type="date"
+							bind:value={historyDate}
+							max={new Date().toISOString().split('T')[0]}
+							class="mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-base font-normal text-stone-800 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+						/>
+					</label>
+				</div>
+
+				<!-- Note input -->
+				<div class="mt-4">
+					<label class="block text-sm font-medium text-stone-600">
+						Note
+						<textarea
+							bind:value={historyNote}
+							rows="5"
+							placeholder="What happened? Use - for bullet points"
+							class="mt-1 block w-full resize-none rounded-lg border border-stone-200 px-3 py-2 text-base font-normal text-stone-800 placeholder:text-stone-400 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+						></textarea>
+					</label>
+				</div>
+
+				<!-- Actions -->
+				<div class="mt-6 flex gap-3">
+					{#if editingHistoryIndex !== null}
+						<button
+							type="button"
+							onclick={deleteHistoryEntry}
+							class="rounded-xl border border-red-200 px-4 py-3 text-center font-medium text-red-600 hover:bg-red-50"
+						>
+							Delete
+						</button>
+					{/if}
+					<button
+						type="button"
+						onclick={closeAddHistory}
+						class="flex-1 rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						onclick={saveHistoryEntry}
+						disabled={!historyDate || !historyNote.trim()}
+						class="flex-1 rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50"
+					>
+						{editingHistoryIndex !== null ? 'Save' : 'Add'}
+					</button>
+				</div>
+			</BottomSheetModal>
+
+			<!-- Tag Picker Modal -->
+			<BottomSheetModal open={showTagPicker} onClose={closeTagPicker}>
+				<h2 class="text-lg font-semibold text-stone-800">Manage Tags</h2>
+
+				<!-- Editing a tag -->
+				{#if editingTagId}
+					{@const editingTag = tagsStore.getById(editingTagId)}
+					{#if editingTag}
+						<div class="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-4">
+							<p class="text-sm font-medium text-stone-600 mb-2">Edit tag</p>
+							<div class="flex gap-2">
+								<input
+									type="text"
+									bind:value={editTagName}
+									placeholder="Tag name"
+									class="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+								/>
+								<button
+									type="button"
+									onclick={saveTagEdit}
+									disabled={!editTagName.trim()}
+									class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+								>
+									Save
+								</button>
+							</div>
+
+							<!-- Color picker for edit -->
+							<div class="mt-3 flex flex-wrap gap-2">
+								{#each availableColors as color}
+									<button
+										type="button"
+										onclick={() => (editTagColor = color)}
+										class="h-6 w-6 rounded-full {TAG_COLORS[color].bg} {editTagColor === color ? 'ring-2 ring-offset-1 ring-stone-400' : ''}"
+										title={color}
+									></button>
+								{/each}
+							</div>
+
+							<div class="mt-3 flex gap-2">
+								<button
+									type="button"
+									onclick={cancelTagEdit}
+									class="flex-1 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100"
+								>
+									Cancel
+								</button>
+								<button
+									type="button"
+									onclick={() => deleteTag(editingTagId!)}
+									class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+								>
+									Delete
+								</button>
+							</div>
+						</div>
+					{/if}
+				{/if}
+
+				<!-- Existing tags -->
+				{#if tagsStore.all.length > 0 && !editingTagId}
+					<div class="mt-4">
+						<p class="text-sm text-stone-500 mb-2">Tap to toggle, hold to edit</p>
+						<div class="flex flex-wrap gap-2">
+							{#each tagsStore.all as tag}
+								{@const isSelected = contact?.tags?.includes(tag.id)}
+								<button
+									type="button"
+									onclick={() => toggleTag(tag.id)}
+									oncontextmenu={(e) => { e.preventDefault(); startEditingTag(tag); }}
+									ontouchstart={(e) => {
+										const timer = setTimeout(() => startEditingTag(tag), 500);
+										const cleanup = () => { clearTimeout(timer); e.currentTarget?.removeEventListener('touchend', cleanup); e.currentTarget?.removeEventListener('touchmove', cleanup); };
+										e.currentTarget?.addEventListener('touchend', cleanup, { once: true });
+										e.currentTarget?.addEventListener('touchmove', cleanup, { once: true });
+									}}
+									class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-medium transition-all {TAG_COLORS[tag.color].bg} {TAG_COLORS[tag.color].text} {isSelected ? 'ring-2 ring-offset-1 ring-stone-400' : 'opacity-60'}"
+								>
+									{#if isSelected}
+										<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+										</svg>
+									{/if}
+									{tag.name}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<!-- Create new tag -->
+				{#if !editingTagId}
+				<div class="mt-6 border-t border-stone-100 pt-4">
+					<p class="text-sm font-medium text-stone-600 mb-2">Create new tag</p>
+					<div class="flex gap-2">
+						<input
+							type="text"
+							bind:value={newTagName}
+							placeholder="Tag name"
+							class="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+						/>
+						<button
+							type="button"
+							onclick={createAndAddTag}
+							disabled={!newTagName.trim()}
+							class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+						>
+							Add
+						</button>
+					</div>
+
+					<!-- Color picker -->
+					<div class="mt-3 flex flex-wrap gap-2">
+						{#each availableColors as color}
+							<button
+								type="button"
+								onclick={() => (newTagColor = color)}
+								class="h-6 w-6 rounded-full {TAG_COLORS[color].bg} {newTagColor === color ? 'ring-2 ring-offset-1 ring-stone-400' : ''}"
+								title={color}
+							></button>
+						{/each}
+					</div>
+				</div>
+				{/if}
+
+				<button
+					type="button"
+					onclick={closeTagPicker}
+					class="mt-6 w-full rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600"
+				>
+					Done
+				</button>
 			</BottomSheetModal>
 		</div>
 	</div>

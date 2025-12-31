@@ -1,8 +1,30 @@
 <script lang="ts">
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
+	import { onMount } from 'svelte';
 
 	let { children } = $props();
+
+	onMount(() => {
+		// Handle mobile keyboard covering inputs
+		// When an input is focused, scroll it into view after keyboard appears
+		function handleFocusIn(e: FocusEvent) {
+			const target = e.target;
+			if (
+				target instanceof HTMLInputElement ||
+				target instanceof HTMLTextAreaElement ||
+				(target instanceof HTMLElement && target.isContentEditable)
+			) {
+				// Small delay to let keyboard animate in
+				setTimeout(() => {
+					target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				}, 300);
+			}
+		}
+
+		document.addEventListener('focusin', handleFocusIn);
+		return () => document.removeEventListener('focusin', handleFocusIn);
+	});
 </script>
 
 <svelte:head>
