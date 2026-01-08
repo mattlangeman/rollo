@@ -86,24 +86,48 @@ class ContactsStore {
 		this.#save();
 	}
 
-	logContact(id: string, method?: ContactMethod, note?: string): void {
+	logContact(
+		id: string,
+		options: {
+			isContact?: boolean;
+			method?: ContactMethod;
+			note?: string;
+			date?: Date;
+		} = {}
+	): void {
+		const { isContact = true, method, note, date } = options;
 		const log: ContactLog = {
 			id: generateId(),
-			date: new Date(),
-			method,
+			date: date ?? new Date(),
+			isContact,
+			method: isContact ? method : undefined,
 			note
 		};
 		this.contacts = this.contacts.map((c) => {
 			if (c.id !== id) return c;
+			const updatedHistory = [...c.contactHistory, log];
+			// Sort by date
+			updatedHistory.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+			// Only update lastContacted if this is an actual contact
 			const updated: Contact = {
 				...c,
-				lastContacted: log.date,
-				skipCount: 0,
-				contactHistory: [...c.contactHistory, log]
+				contactHistory: updatedHistory
 			};
-			if (updated.cadence) {
-				updated.nextDue = computeNextDue(log.date, updated.cadence);
+
+			if (isContact) {
+				// Recalculate lastContacted from most recent contact entry
+				// Backwards compat: if isContact is undefined but has method, treat as contact
+				const contacts = updatedHistory.filter((h) => h.isContact ?? (h.method !== undefined));
+				if (contacts.length > 0) {
+					updated.lastContacted = contacts[contacts.length - 1].date;
+					updated.skipCount = 0;
+					if (updated.cadence) {
+						updated.nextDue = computeNextDue(updated.lastContacted, updated.cadence);
+					}
+				}
 			}
+
 			return updated;
 		});
 		this.#save();
@@ -157,7 +181,14 @@ class ContactsStore {
 
 		const available = this.contacts.filter((c) => {
 			if (c.state !== 'active') return false;
-			if (c.snoozedUntil && c.snoozedUntil > now) return false;
+			// Only hide if reminder is a true snooze (later than nextDue)
+			// If reminder is earlier than nextDue, show the contact (it's a "remind me sooner")
+			if (c.snoozedUntil && c.snoozedUntil > now) {
+				// Only hide if snoozedUntil is pushing back the due date
+				if (!c.nextDue || c.snoozedUntil > c.nextDue) {
+					return false;
+				}
+			}
 			return true;
 		});
 

@@ -35,13 +35,13 @@ Contacts exist in one of three states:
 
 ---
 
-## Data Model (Conceptual)
+## Data Model
 
-```
+```typescript
 Contact {
-  id
-  name
-  photo
+  id: string
+  name: string
+  photo?: string  // URL or base64 data URL for device contacts
   state: 'pool' | 'someday' | 'active'
 
   // Active state properties
@@ -57,40 +57,74 @@ Contact {
   skipCount: number  // consecutive dismissals/snoozes since last contact
 
   // Metadata
-  tags?: string[]  // e.g., "university", "work", "NYC"
+  tags?: string[]  // IDs referencing Tag objects
   notes?: string
+
+  // Relationship details
+  partner?: {
+    name: string
+    birthdate?: string  // ISO date string
+  }
+  kids?: Kid[]
 
   // Source tracking
   source: 'device' | 'manual'
-  deviceContactId?: string
+  deviceContactId?: string  // for linking back to device contact
 
   // Contact history
-  contactHistory: ContactLog[]
+  history: ContactLog[]
+}
+
+Kid {
+  id: string
+  name: string
+  ageMode: 'age' | 'birthdate' | 'birthyear'
+  age?: number
+  birthdate?: string  // ISO date string
+  birthyear?: number
 }
 
 ContactLog {
-  id
-  date: Date
+  id: string
+  date: string  // ISO date string
   method?: 'call' | 'text' | 'email' | 'in-person' | 'video' | 'other'
   note?: string
+}
+
+Tag {
+  id: string
+  name: string
+  color: 'amber' | 'blue' | 'green' | 'purple' | 'rose' | 'orange' | 'teal' | 'slate'
 }
 ```
 
 ---
+## Top Header
+- Always showing on all screen
+- Rollo logo/name of the left
+- Search and Add Contact icons on the right
+### Search
+- Pulls up modal for quick search/acess to all contacts (active, someday, pool)
+### Add Contact
+- Pulls up modal for adding a new contact to Rollo
+- Can searches over contacts from phone Contacts app to add from there
+- Create new contact button at the bottom
+
 
 ## Main UI: Home Screen
 
 ### Bubble Cluster (Hero Section)
 - Takes ~40% of screen height
-- Shows 5-6 contacts that need attention (from active state)
+- Shows 8 contacts that need attention (from active state)
 - Shows one "Someday" contact (if interspersed someday bubbles is on)
-- **Bubble sizing**: Larger bubbles = more urgent (days overdue relative to cadence)
 - **Urgency indicator**: Orange pulsing ring on overdue contacts
 - **Positioning**: Organic, non-grid layout—bubbles loosely packed together
 
-**Population algorithm**:
-- ~70% most urgent (overdue or due soon)
-- ~30% semi-random from due-soon pool (adds variety, prevents pure "debt collection" feel)
+**Population algorithm**
+- Total of 8 shown at one time
+- Shows one "Someday" contact (if interspersed someday bubbles is on)
+- 5 or 6 most urgent (overdue or due soon) from active state 
+- 2 semi-random from due-soon pool (adds variety, prevents pure "debt collection" feel)
 
 **Interactions**:
 - **Tap** → Opens contact detail view
@@ -103,8 +137,6 @@ ContactLog {
     - For those from someday list
       - Move to "back of list" - less likely to surface again
       - Keep track of dismissal
-- **Long press** → Context menu (snooze 3 days, snooze 1 week, does NOT count as contacted)
-    - Keep track of snoozes.
 - **Refresh button** → Load new set from the pool
 
 
@@ -134,6 +166,81 @@ ContactLog {
 - Home (current view)
 - People (browse all contacts by state, search across all contacts)
 - Settings
+
+---
+
+## Contact Detail View
+
+Opened by tapping a bubble or contact list item. Full-screen view with back navigation.
+
+### Sections
+
+**Header**
+- Profile photo (large, editable)
+- Name (editable)
+- State badge (Active/Someday/Pool)
+- Last contacted date
+
+**Quick Actions**
+- "I reached out" button with method selection (call, text, email, in-person, video, other)
+- "Remind me in..." snooze button with presets (Tomorrow, 3 days, 1 week, Custom date)
+
+**Cadence** (Active contacts only)
+- Current cadence display with edit option
+- Options: Weekly, Monthly, Quarterly, Yearly
+
+**Tags**
+- Display assigned tags with color coding
+- Add/remove tags via modal
+- Create new tags inline
+
+**Relationship Info**
+- Partner: name and birthdate
+- Kids: name with age/birthdate/birthyear (flexible input)
+- Add/edit/remove via inline forms
+
+**Notes**
+- Free-form text area for personal notes
+
+**Contact History**
+- Chronological list of contact logs
+- Each entry shows: date, method (icon), optional note
+- Add notes to past entries
+
+**Actions Menu**
+- Move to Pool/Someday/Active (context-dependent)
+- Permanently Delete (Pool contacts only, with confirmation)
+
+---
+
+## People View
+
+Browse and filter all contacts across states.
+
+### Components
+- **Search bar**: Filter by name
+- **State filter**: Segmented control (Active | Someday | Pool) with counts
+- **Tag filter**: Horizontal scrollable pills, multi-select with AND logic
+- **Contact list**: Alphabetically sorted, shows photo, name, tags, status indicators
+
+### Empty States
+- Context-specific messaging based on active filter
+
+---
+
+## Global Search
+
+Accessible from header search icon. Opens full-height modal.
+
+### Behavior
+- **Default view**: Shows recent contacts (Active + Someday, sorted by last contacted)
+- **With query**: Searches by name across all states
+- **Results display**: Photo, name, state badge, tags (up to 3)
+- **Result priority**: Active → Someday → Pool, then alphabetical
+
+### Actions
+- Tap result → Navigate to contact detail
+- Close → Return to previous view
 
 ---
 
@@ -213,33 +320,43 @@ When surfaced, shows a few Someday contacts with option to:
 
 ## MVP Scope
 
-### Must Have
+### Implemented ✓
 - Three contact states (Pool, Someday, Active)
-- Bubble cluster UI with tap to view
-- Manual contact logging
-- Cadence setting per contact
-- Basic notifications/reminders
-- Device contacts import (to Pool)
+- Bubble cluster UI with sizing and urgency indicators
+- Tap bubble → Contact detail view
+- Manual contact logging with method selection
+- Cadence setting per contact (weekly, monthly, quarterly, yearly)
+- Snooze functionality ("Remind me in..." with presets + custom date)
+- Tags system with colors and filtering
+- Notes per contact
+- Partner and kids info (name, birthdate/age)
+- People view with state filters (Active, Someday, Pool)
+- Global search across all contacts
+- Permanent delete from Pool
+- URL-based routing with browser history support
 
-### Nice to Have (Post-MVP)
-- Swipe gestures on bubbles
-- Snooze functionality
-- Tags and filtering
-- Someday surfacing
-- Calendar integration
-- Communication history inference
+### Not Yet Implemented
+- Swipe/drag gestures on bubbles (dismiss, quick contact)
+- Notifications/reminders
+- Skip tracking prompts (after 3 consecutive dismissals)
+- Clearing bubbles congratulations flow ("You contacted X people")
+- Someday surfacing settings and reminders
+- Refresh button on bubble cluster
 
 ### Future
-- Notes per contact
-- Upcoming events (birthdays, etc.)
-- "New people" outreach tracking (qualitatively different UX)
+- Calendar integration
+- Communication history inference (auto-detect contact from calls/messages)
+- Upcoming events reminders (birthdays, anniversaries)
+- "New people" outreach tracking
 
 ---
 
 ## Open Questions
 
 1. Animation style—playful or subtle?
-2. How prominent should the "congrats" moment be?
+2. How prominent should the "congrats" moment be when clearing all bubbles?
+3. Swipe gesture implementation details for bubble cluster
+4. Device contacts permission UX flow
 
 ---
 

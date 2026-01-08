@@ -1,0 +1,15 @@
+services:
+  agent:
+    build: .
+    volumes:
+      - ./:/workspace
+      - claude-config:/home/claude/.claude
+    environment:
+      - CLAUDE_CONFIG_DIR=/home/claude/.claude      
+    stdin_open: true
+    tty: true
+    ports:
+      - "45454:45454"  # OAuth callback port
+
+volumes:
+  claude-config:

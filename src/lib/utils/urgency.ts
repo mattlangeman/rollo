@@ -4,9 +4,9 @@ import { CADENCE_DAYS } from '$lib/types/contact';
 export type UrgencyLevel = 'on-track' | 'due-soon' | 'overdue';
 
 /**
- * Get the effective due date, accounting for snooze.
- * If snoozed until a future date, use the later of nextDue and snoozedUntil.
- * This allows "Remind me in..." to push back urgency without changing the real cadence.
+ * Get the effective due date, accounting for reminders.
+ * If a reminder is set for a future date, use that date as the effective due.
+ * This allows "Remind me in..." to either push back OR pull forward the due date.
  */
 export function getEffectiveDueDate(contact: Contact): Date | null {
 	if (!contact.nextDue) return null;
@@ -14,13 +14,14 @@ export function getEffectiveDueDate(contact: Contact): Date | null {
 	const now = new Date();
 	const snoozedUntil = contact.snoozedUntil;
 
-	// If not snoozed or snooze has expired, use nextDue
+	// If no reminder set or reminder has passed, use nextDue
 	if (!snoozedUntil || snoozedUntil <= now) {
 		return contact.nextDue;
 	}
 
-	// If snoozed, use the later of nextDue and snoozedUntil
-	return snoozedUntil > contact.nextDue ? snoozedUntil : contact.nextDue;
+	// If reminder is set for the future, use it as the effective due date
+	// This works for both "remind me later" and "remind me sooner" cases
+	return snoozedUntil;
 }
 
 /**

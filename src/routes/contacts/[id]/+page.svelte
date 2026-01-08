@@ -23,11 +23,12 @@
 	let deviceContactInfo = $state<{ phone?: string; email?: string } | null>(null);
 	let selectedMethod = $state<ContactMethod | undefined>(undefined);
 	let logNote = $state('');
+	let logDate = $state('');
+	let logIsContact = $state(true);
 	let showCadencePicker = $state(false);
 	let showSnoozePicker = $state(false);
 	let calendarOpen = $state(false);
 	let selectedCalendarDate = $state<DateValue | undefined>(undefined);
-	let showReachOutModal = $state(false);
 	let showAddDetailPicker = $state(false);
 	let showRemoveConfirm = $state(false);
 	let showDeleteConfirm = $state(false);
@@ -249,22 +250,7 @@
 	});
 
 	function openReachOutModal() {
-		selectedMethod = contact?.preferredMethod;
-		logNote = '';
-		showReachOutModal = true;
-	}
-
-	function closeReachOutModal() {
-		showReachOutModal = false;
-		selectedMethod = undefined;
-		logNote = '';
-	}
-
-	function handleLogContact() {
-		if (!contact) return;
-		contactsStore.logContact(contact.id, selectedMethod, logNote || undefined);
-		closeReachOutModal();
-		goto('/');
+		openAddHistory(true);
 	}
 
 	function handleSnooze(days: number) {
@@ -560,46 +546,73 @@
 		editName = '';
 	}
 
-	function openAddHistory() {
-		historyDate = new Date().toISOString().split('T')[0]; // Default to today
+	function openAddHistory(asContact: boolean = false) {
+		logDate = new Date().toISOString().split('T')[0]; // Default to today
+		logNote = '';
+		logIsContact = asContact;
+		selectedMethod = asContact ? contact?.preferredMethod : undefined;
+		historyDate = '';
 		historyNote = '';
+		editingHistoryIndex = null;
 		showAddHistory = true;
 	}
 
 	function closeAddHistory() {
 		showAddHistory = false;
+		logDate = '';
+		logNote = '';
+		logIsContact = true;
+		selectedMethod = undefined;
 		historyDate = '';
 		historyNote = '';
 		editingHistoryIndex = null;
 	}
 
 	function saveHistoryEntry() {
-		if (!contact || !historyDate || !historyNote.trim()) return;
+		if (!contact) return;
 
-		const newEntry = {
-			date: new Date(historyDate + 'T12:00:00'), // Noon to avoid timezone issues
-			note: historyNote.trim()
-		};
-
-		let updatedHistory;
 		if (editingHistoryIndex !== null) {
 			// Editing existing entry
-			updatedHistory = [...contact.contactHistory];
+			if (!historyDate || !historyNote.trim()) return;
+
+			const updatedHistory = [...contact.contactHistory];
 			updatedHistory[editingHistoryIndex] = {
 				...updatedHistory[editingHistoryIndex],
-				date: newEntry.date,
-				note: newEntry.note
+				date: new Date(historyDate + 'T12:00:00'),
+				note: historyNote.trim(),
+				isContact: logIsContact,
+				method: logIsContact ? selectedMethod : undefined
 			};
+
+			// Sort by date
+			updatedHistory.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+			// Recalculate lastContacted from the most recent contact entry
+			// Backwards compat: if isContact is undefined but has method, treat as contact
+			const contacts = updatedHistory.filter((h) => h.isContact ?? (h.method !== undefined));
+			const mostRecent = contacts.length > 0 ? contacts[contacts.length - 1].date : undefined;
+
+			contactsStore.update(contact.id, {
+				contactHistory: updatedHistory,
+				lastContacted: mostRecent
+			});
+			closeAddHistory();
 		} else {
-			// Adding new entry
-			updatedHistory = [...contact.contactHistory, newEntry];
+			// Adding new entry - use the unified modal flow
+			if (!logDate) return;
+
+			const date = new Date(logDate + 'T12:00:00');
+			contactsStore.logContact(contact.id, {
+				isContact: logIsContact,
+				method: logIsContact ? selectedMethod : undefined,
+				note: logNote || undefined,
+				date
+			});
+			closeAddHistory();
+			if (logIsContact) {
+				goto('/');
+			}
 		}
-
-		// Sort by date
-		updatedHistory.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-		contactsStore.update(contact.id, { contactHistory: updatedHistory });
-		closeAddHistory();
 	}
 
 	function editHistoryEntry(index: number) {
@@ -607,6 +620,9 @@
 		const entry = contact.contactHistory[index];
 		historyDate = entry.date.toISOString().split('T')[0];
 		historyNote = entry.note ?? '';
+		// Backwards compat: if isContact is undefined but has method, treat as contact
+		logIsContact = entry.isContact ?? (entry.method !== undefined);
+		selectedMethod = entry.method;
 		editingHistoryIndex = index;
 		showAddHistory = true;
 	}
@@ -614,7 +630,16 @@
 	function deleteHistoryEntry() {
 		if (!contact || editingHistoryIndex === null) return;
 		const updatedHistory = contact.contactHistory.filter((_, i) => i !== editingHistoryIndex);
-		contactsStore.update(contact.id, { contactHistory: updatedHistory });
+
+		// Recalculate lastContacted from the most recent contact entry only
+		// Backwards compat: if isContact is undefined but has method, treat as contact
+		const contacts = updatedHistory.filter((h) => h.isContact ?? (h.method !== undefined));
+		const mostRecent = contacts.length > 0 ? contacts[contacts.length - 1].date : undefined;
+
+		contactsStore.update(contact.id, {
+			contactHistory: updatedHistory,
+			lastContacted: mostRecent
+		});
 		closeAddHistory();
 	}
 
@@ -1109,6 +1134,7 @@
 						<div class="space-y-4">
 							{#each [...contact.contactHistory].reverse().slice(0, 10) as log, reversedIndex}
 								{@const actualIndex = contact.contactHistory.length - 1 - reversedIndex}
+								{@const isContactEntry = log.isContact ?? (log.method !== undefined)}
 								<button
 									type="button"
 									onclick={() => editHistoryEntry(actualIndex)}
@@ -1119,13 +1145,15 @@
 										<div class="text-sm text-stone-400">{log.date.getFullYear()}</div>
 									</div>
 									<div class="flex-1 min-w-0">
-										{#if log.method}
-											<div class="text-sm font-medium text-stone-600">
-												{getMethodLabel(log.method)}
-											</div>
-										{/if}
+										<div class="flex items-center gap-2">
+											{#if isContactEntry}
+												<span class="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700">
+													{log.method ? getMethodLabel(log.method) : 'Connected'}
+												</span>
+											{/if}
+										</div>
 										{#if log.note}
-											<div class="text-sm text-stone-600 [&_ul]:mt-1 [&_p]:leading-relaxed">
+											<div class="text-sm text-stone-600 {isContactEntry ? 'mt-1' : ''} [&_ul]:mt-1 [&_p]:leading-relaxed">
 												{@html renderNote(log.note)}
 											</div>
 										{/if}
@@ -1134,13 +1162,13 @@
 							{/each}
 						</div>
 					{:else}
-						<p class="text-sm text-stone-400">No notes yet</p>
+						<p class="text-sm text-stone-400">No history yet</p>
 					{/if}
 
 					<!-- Add note button -->
 					<button
 						type="button"
-						onclick={openAddHistory}
+						onclick={() => openAddHistory(false)}
 						class="mt-3 flex items-center gap-1 text-sm text-stone-400 hover:text-stone-600"
 					>
 						<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1214,56 +1242,6 @@
 					{/if}
 				</div>
 			</div>
-
-			<!-- Reach Out Modal -->
-			<BottomSheetModal open={showReachOutModal} onClose={closeReachOutModal}>
-				<h2 class="text-lg font-semibold text-stone-800">Log contact with {contact.name}</h2>
-
-				<!-- Method picker -->
-				<p class="mt-4 text-sm text-stone-500">How did you reach out?</p>
-				<div class="mt-2 flex justify-start gap-2">
-					{#each contactMethods as { method, icon, label }}
-						<button
-							type="button"
-							onclick={() => (selectedMethod = selectedMethod === method ? undefined : method)}
-							class="flex h-12 w-12 flex-col items-center justify-center rounded-xl text-lg transition-all {selectedMethod === method
-								? 'bg-amber-100 ring-2 ring-amber-400'
-								: 'bg-stone-100 hover:bg-stone-200'}"
-							title={label}
-						>
-							<span>{icon}</span>
-							<span class="mt-0.5 text-[10px] text-stone-500">{label}</span>
-						</button>
-					{/each}
-				</div>
-
-				<!-- Note input -->
-				<p class="mt-4 text-sm text-stone-500">Any notes? (optional)</p>
-				<textarea
-					bind:value={logNote}
-					placeholder="What did you talk about?"
-					rows="2"
-					class="mt-2 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm placeholder:text-stone-400 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
-				></textarea>
-
-				<!-- Actions -->
-				<div class="mt-6 flex gap-3">
-					<button
-						type="button"
-						onclick={closeReachOutModal}
-						class="flex-1 rounded-xl border border-stone-200 py-3 text-center font-medium text-stone-600 hover:bg-stone-50"
-					>
-						Cancel
-					</button>
-					<button
-						type="button"
-						onclick={handleLogContact}
-						class="flex-1 rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600 active:bg-amber-700"
-					>
-						Done
-					</button>
-				</div>
-			</BottomSheetModal>
 
 			<!-- Remove Confirmation Modal -->
 			<BottomSheetModal open={showRemoveConfirm} onClose={() => (showRemoveConfirm = false)}>
@@ -1626,22 +1604,26 @@
 				</button>
 			</BottomSheetModal>
 
-			<!-- Add/Edit Note Modal -->
+			<!-- Unified Add/Edit History Modal -->
 			<BottomSheetModal open={showAddHistory} onClose={closeAddHistory}>
 				<h2 class="text-lg font-semibold text-stone-800">
-					{editingHistoryIndex !== null ? 'Edit Note' : 'Add Note'}
+					{editingHistoryIndex !== null ? 'Edit Entry' : 'Add to History'}
 				</h2>
-				<p class="mt-1 text-sm text-stone-500">
-					{editingHistoryIndex !== null ? 'Update this note' : 'Record a past interaction or note'}
-				</p>
 
 				<!-- Date input -->
 				<div class="mt-4">
 					<label class="block text-sm font-medium text-stone-600">
-						Date
+						When
 						<input
 							type="date"
-							bind:value={historyDate}
+							value={editingHistoryIndex !== null ? historyDate : logDate}
+							oninput={(e) => {
+								if (editingHistoryIndex !== null) {
+									historyDate = e.currentTarget.value;
+								} else {
+									logDate = e.currentTarget.value;
+								}
+							}}
 							max={new Date().toISOString().split('T')[0]}
 							class="mt-1 block w-full rounded-lg border border-stone-200 px-3 py-2 text-base font-normal text-stone-800 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
 						/>
@@ -1653,13 +1635,70 @@
 					<label class="block text-sm font-medium text-stone-600">
 						Note
 						<textarea
-							bind:value={historyNote}
-							rows="5"
-							placeholder="What happened? Use - for bullet points"
+							value={editingHistoryIndex !== null ? historyNote : logNote}
+							oninput={(e) => {
+								if (editingHistoryIndex !== null) {
+									historyNote = e.currentTarget.value;
+								} else {
+									logNote = e.currentTarget.value;
+								}
+							}}
+							rows="3"
+							placeholder="What happened?"
 							class="mt-1 block w-full resize-none rounded-lg border border-stone-200 px-3 py-2 text-base font-normal text-stone-800 placeholder:text-stone-400 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
 						></textarea>
 					</label>
 				</div>
+
+				<!-- We connected toggle -->
+				<div class="mt-4">
+					<button
+						type="button"
+						onclick={() => (logIsContact = !logIsContact)}
+						class="flex w-full items-center justify-between rounded-lg border px-4 py-3 transition-colors {logIsContact
+							? 'border-amber-300 bg-amber-50'
+							: 'border-stone-200 bg-white'}"
+					>
+						<span class="text-sm font-medium {logIsContact ? 'text-amber-700' : 'text-stone-600'}">
+							We connected
+						</span>
+						<div
+							class="relative h-6 w-11 rounded-full transition-colors {logIsContact
+								? 'bg-amber-500'
+								: 'bg-stone-300'}"
+						>
+							<div
+								class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform {logIsContact
+									? 'translate-x-5'
+									: 'translate-x-0.5'}"
+							></div>
+						</div>
+					</button>
+					<p class="mt-1 text-xs text-stone-400">
+						{logIsContact ? 'This will reset your reminder timer' : 'Just a note - won\'t affect reminders'}
+					</p>
+				</div>
+
+				<!-- Method picker (only shown when "We connected" is on) -->
+				{#if logIsContact}
+					<div class="mt-4">
+						<p class="text-sm font-medium text-stone-600">How?</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							{#each contactMethods as { method, icon, label }}
+								<button
+									type="button"
+									onclick={() => (selectedMethod = selectedMethod === method ? undefined : method)}
+									class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-all {selectedMethod === method
+										? 'bg-amber-100 ring-2 ring-amber-400'
+										: 'bg-stone-100 hover:bg-stone-200'}"
+								>
+									<span>{icon}</span>
+									<span>{label}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 
 				<!-- Actions -->
 				<div class="mt-6 flex gap-3">
@@ -1682,7 +1721,7 @@
 					<button
 						type="button"
 						onclick={saveHistoryEntry}
-						disabled={!historyDate || !historyNote.trim()}
+						disabled={editingHistoryIndex !== null ? (!historyDate || !historyNote.trim()) : !logDate}
 						class="flex-1 rounded-xl bg-amber-500 py-3 text-center font-medium text-white shadow-sm hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50"
 					>
 						{editingHistoryIndex !== null ? 'Save' : 'Add'}

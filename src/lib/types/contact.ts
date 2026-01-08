@@ -71,7 +71,8 @@ export interface Relationship {
 export interface ContactLog {
 	id: string;
 	date: Date;
-	method?: ContactMethod;
+	isContact?: boolean; // true = counts toward lastContacted, false/undefined = just a note
+	method?: ContactMethod; // only relevant when isContact is true
 	note?: string;
 }
 
